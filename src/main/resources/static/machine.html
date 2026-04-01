@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ARGUS Machine Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --line: #dbe4ee;
+      --text: #0f172a;
+      --muted: #64748b;
+      --accent: #2563eb;
+      --critical: #dc2626;
+      --warning: #d97706;
+      --normal: #16a34a;
+      --header: #1e293b;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: #1e293b;
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    header span {
+      color: white;
+      font-weight: 700;
+      font-size: 18px;
+    }
+
+    nav {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    nav a {
+      color: #94a3b8;
+      text-decoration: none;
+      font-size: 14px;
+    }
+
+    nav a.active {
+      color: #ffffff;
+    }
+
+    .page {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    .hero {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+
+    .hero h1 {
+      margin: 0;
+      font-size: 28px;
+    }
+
+    .hero p {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .stamp {
+      color: var(--muted);
+      font-size: 13px;
+      text-align: right;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 20px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
+    }
+
+    .card h2 {
+      margin: 0 0 6px;
+      font-size: 18px;
+    }
+
+    .card .sub {
+      margin: 0 0 16px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .machine-list,
+    .alerts,
+    .legend-list {
+      display: grid;
+      gap: 12px;
+    }
+
+    .machine-card {
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 14px;
+      background: #f8fafc;
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .machine-card:hover {
+      transform: translateY(-1px);
+      border-color: #bfdbfe;
+    }
+
+    .machine-card.active {
+      border-color: var(--accent);
+      background: #eff6ff;
+    }
+
+    .machine-head,
+    .metric-row,
+    .alert-row,
+    .legend-row,
+    .advisory-meta {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .machine-id {
+      font-weight: 700;
+      font-size: 15px;
+    }
+
+    .machine-class,
+    .muted {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .green { background: #dcfce7; color: var(--normal); }
+    .amber { background: #fef3c7; color: var(--warning); }
+    .red { background: #fee2e2; color: var(--critical); }
+    .blue { background: #dbeafe; color: var(--accent); }
+
+    .detail-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 20px;
+    }
+
+    .detail-grid .full {
+      grid-column: 1 / -1;
+    }
+
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .metric-box {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 14px;
+      background: #f8fafc;
+    }
+
+    .metric-box .label {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .metric-box .value {
+      margin-top: 6px;
+      font-size: 24px;
+      font-weight: 800;
+    }
+
+    .chart-wrap {
+      height: 320px;
+      margin-top: 18px;
+    }
+
+    .legend-item,
+    .alert-card {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 12px 14px;
+      background: #f8fafc;
+    }
+
+    .alert-card.red-border {
+      border-color: #fecaca;
+      background: #fef2f2;
+    }
+
+    .alert-card.amber-border {
+      border-color: #fde68a;
+      background: #fffbeb;
+    }
+
+    .ack-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn-ack {
+      background: #2563eb;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      padding: 6px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .btn-ack:hover {
+      background: #1d4ed8;
+    }
+
+    .btn-ack:disabled {
+      background: #1e3a5f;
+      color: #64748b;
+      cursor: default;
+    }
+
+    .ack-timer {
+      font-size: 11px;
+      color: #6b7280;
+      font-weight: 500;
+    }
+
+    .btn-vote {
+      background: #f1f5f9;
+      color: #475569;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .btn-vote:hover {
+      background: #e2e8f0;
+    }
+
+    .btn-vote.accept:hover {
+      background: #dcfce7;
+      border-color: #16a34a;
+      color: #16a34a;
+    }
+
+    .btn-vote.reject:hover {
+      background: #fee2e2;
+      border-color: #dc2626;
+      color: #dc2626;
+    }
+
+    .btn-vote.neutral:hover {
+      background: #fef3c7;
+      border-color: #d97706;
+      color: #d97706;
+    }
+
+    .btn-vote:disabled {
+      background: #f1f5f9;
+      color: #94a3b8;
+      cursor: not-allowed;
+      opacity: 0.6;
+    }
+
+    .advisory-panel {
+      border: 1px solid #cbd5e1;
+      border-radius: 18px;
+      overflow: hidden;
+      background: #ffffff;
+    }
+
+    .advisory-banner {
+      background: #eff6ff;
+      border-bottom: 1px solid #bfdbfe;
+      padding: 12px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      color: #1d4ed8;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .advisory-body {
+      padding: 16px;
+      display: grid;
+      gap: 14px;
+    }
+
+    .advisory-copy {
+      line-height: 1.6;
+      font-size: 14px;
+    }
+
+    .empty {
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    footer {
+      text-align: center;
+      padding: 24px;
+      color: #94a3b8;
+      font-size: 12px;
+    }
+
+    @media (max-width: 1080px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+
+      .detail-grid,
+      .kpi-row {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .page {
+        padding: 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header style="position:sticky;top:0;z-index:100;background:#1e293b;padding:12px 24px;display:flex;align-items:center;justify-content:space-between;">
+    <span style="color:white;font-weight:700;font-size:18px;">
+      ARGUS — Industrial IoT Platform
+    </span>
+    <nav style="display:flex;gap:16px;">
+      <a href="/index.html" style="color:#94a3b8;text-decoration:none;font-size:14px;">Overview</a>
+      <a href="/machine.html" style="color:#ffffff;text-decoration:none;font-size:14px;">Machine</a>
+      <a href="/safety.html" style="color:#94a3b8;text-decoration:none;font-size:14px;">Safety</a>
+      <a href="/plant.html" style="color:#94a3b8;text-decoration:none;font-size:14px;">Plant</a>
+      <a href="/compliance.html" style="color:#94a3b8;text-decoration:none;font-size:14px;">Compliance</a>
+      <a href="/intelligence.html" style="color:#94a3b8;text-decoration:none;font-size:14px;">Intelligence</a>
+      <a href="/ptw.html" style="color:#94a3b8;text-decoration:none;font-size:14px;">PTW</a>
+    </nav>
+  </header>
+
+  <main class="page">
+    <section class="hero">
+      <div>
+        <h1>Machine Intelligence Dashboard</h1>
+        <p>Live machine cards, trend telemetry, sensor health, alerts, and AI advisory.</p>
+      </div>
+      <div class="stamp" id="lastUpdated">Loading machine telemetry...</div>
+    </section>
+
+    <section class="layout">
+      <aside class="card">
+        <h2>Machine Grid</h2>
+        <p class="sub">Live status from <code>/api/machines</code></p>
+        <div id="machineGrid" class="machine-list">Loading machines...</div>
+      </aside>
+
+      <section class="detail-grid" id="machineDetail">
+        <div class="card full">
+          <h2>Select a Machine</h2>
+          <p class="sub">Choose a machine to load its live trend, OEE, sensor health, alerts, and AI advisory.</p>
+          <div class="empty">No machine selected.</div>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <footer style="text-align:center;padding:24px;color:#94a3b8;font-size:12px;">
+    ARGUS — Event-Driven Industrial IoT Monitoring Platform |
+    AI outputs are advisory only — not control instructions |
+    Rule engine has final authority on all CRITICAL alerts
+  </footer>
+
+  <script>
+    let selectedMachineId = null;
+    let trendChart = null;
+    let machineCache = [];
+
+    function badgeClass(status) {
+      const value = String(status || "").toUpperCase();
+      if (["CRITICAL", "BAD", "LOW"].includes(value)) return "badge red";
+      if (["WARNING", "SUSPECT", "CALIBRATION_DUE", "MEDIUM"].includes(value)) return "badge amber";
+      if (value === "HIGH") return "badge green";
+      return "badge green";
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#39;");
+    }
+
+    function oeeColor(value) {
+      if (value >= 85) return "var(--normal)";
+      if (value >= 70) return "var(--warning)";
+      return "var(--critical)";
+    }
+
+    function chartColor(index) {
+      const colors = ["#2563eb", "#0f766e", "#d97706", "#dc2626", "#7c3aed", "#0891b2"];
+      return colors[index % colors.length];
+    }
+
+    async function fetchJson(url) {
+      const response = await fetch(url);
+      if (!response.ok) {
+        throw new Error(url + " -> " + response.status);
+      }
+      return response.json();
+    }
+
+    async function loadMachineGrid() {
+      machineCache = await fetchJson("/api/machines");
+      const grid = document.getElementById("machineGrid");
+      grid.innerHTML = machineCache.map(machine => {
+        const id = machine.machineId || machine.deviceId || machine.id;
+        const status = (machine.status || "NORMAL").toUpperCase();
+        return `
+          <div class="machine-card ${selectedMachineId === id ? "active" : ""}" data-machine-id="${escapeHtml(id)}">
+            <div class="machine-head">
+              <div>
+                <div class="machine-id">${escapeHtml(id)}</div>
+                <div class="machine-class">${escapeHtml(machine.machineClass || "unknown")}</div>
+              </div>
+              <span class="${badgeClass(status)}">${escapeHtml(status)}</span>
+            </div>
+            <div class="muted" style="margin-top:10px;">Last sensor: ${escapeHtml(machine.lastSensorType || "-")}</div>
+          </div>
+        `;
+      }).join("");
+
+      document.querySelectorAll("[data-machine-id]").forEach(node => {
+        node.addEventListener("click", async () => {
+          selectedMachineId = node.getAttribute("data-machine-id");
+          await renderMachineGridOnly();
+          await loadMachineDetail(selectedMachineId);
+        });
+      });
+
+      if (!selectedMachineId && machineCache.length > 0) {
+        selectedMachineId = machineCache[0].machineId || machineCache[0].deviceId || machineCache[0].id;
+      }
+
+      if (selectedMachineId) {
+        await renderMachineGridOnly();
+        await loadMachineDetail(selectedMachineId);
+      }
+    }
+
+    async function renderMachineGridOnly() {
+      const grid = document.getElementById("machineGrid");
+      grid.innerHTML = machineCache.map(machine => {
+        const id = machine.machineId || machine.deviceId || machine.id;
+        const status = (machine.status || "NORMAL").toUpperCase();
+        return `
+          <div class="machine-card ${selectedMachineId === id ? "active" : ""}" data-machine-id="${escapeHtml(id)}">
+            <div class="machine-head">
+              <div>
+                <div class="machine-id">${escapeHtml(id)}</div>
+                <div class="machine-class">${escapeHtml(machine.machineClass || "unknown")}</div>
+              </div>
+              <span class="${badgeClass(status)}">${escapeHtml(status)}</span>
+            </div>
+            <div class="muted" style="margin-top:10px;">Last sensor: ${escapeHtml(machine.lastSensorType || "-")}</div>
+          </div>
+        `;
+      }).join("");
+
+      document.querySelectorAll("[data-machine-id]").forEach(node => {
+        node.addEventListener("click", async () => {
+          selectedMachineId = node.getAttribute("data-machine-id");
+          await renderMachineGridOnly();
+          await loadMachineDetail(selectedMachineId);
+        });
+      });
+    }
+
+    function renderTrendChart(trend) {
+      const canvas = document.getElementById("trendChart");
+      if (!canvas) return;
+
+      if (trendChart) {
+        trendChart.destroy();
+        trendChart = null;
+      }
+
+      const grouped = {};
+      trend.forEach(point => {
+        const sensorType = point.sensorType || "UNKNOWN";
+        if (!grouped[sensorType]) grouped[sensorType] = [];
+        grouped[sensorType].push({
+          label: new Date(point.timestamp).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }),
+          value: Number(point.value || 0)
+        });
+      });
+
+      const labelSet = [];
+      Object.values(grouped).forEach(values => {
+        values.forEach(item => {
+          if (!labelSet.includes(item.label)) {
+            labelSet.push(item.label);
+          }
+        });
+      });
+
+      const datasets = Object.entries(grouped).map(([sensorType, values], index) => {
+        const byLabel = Object.fromEntries(values.map(item => [item.label, item.value]));
+        return {
+          label: sensorType,
+          data: labelSet.map(label => byLabel[label] ?? null),
+          borderColor: chartColor(index),
+          backgroundColor: chartColor(index),
+          borderWidth: 2,
+          pointRadius: 2,
+          pointHoverRadius: 4,
+          tension: 0.25
+        };
+      });
+
+      trendChart = new Chart(canvas.getContext("2d"), {
+        type: "line",
+        data: {
+          labels: labelSet,
+          datasets
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false }
+          },
+          scales: {
+            x: {
+              ticks: { color: "#64748b" },
+              grid: { color: "#e2e8f0" },
+              title: {
+                display: true,
+                text: "Timestamp (HH:mm)"
+              }
+            },
+            y: {
+              ticks: { color: "#64748b" },
+              grid: { color: "#e2e8f0" },
+              title: {
+                display: true,
+                text: "Sensor value (sensor-specific unit)"
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function renderSensorHealthLegend(health, trend) {
+      const lookup = {};
+      (health.sensors || []).forEach(sensor => {
+        lookup[sensor.sensorType] = sensor;
+      });
+
+      const sensorsFromTrend = [...new Set((trend || []).map(point => point.sensorType || "UNKNOWN"))];
+      return sensorsFromTrend.map((sensorType, index) => {
+        const sensor = lookup[sensorType] || { quality: "GOOD", message: "No quality issues detected" };
+        const icon = sensor.quality === "BAD" ? "!" : "OK";
+        return `
+          <div class="legend-item">
+            <div class="legend-row">
+              <div style="display:flex;align-items:center;gap:10px;">
+                <span style="display:inline-block;width:12px;height:12px;border-radius:999px;background:${chartColor(index)};"></span>
+                <strong>${escapeHtml(sensorType)}</strong>
+              </div>
+              <span class="${badgeClass(sensor.quality)}">${escapeHtml(icon + " " + sensor.quality)}</span>
+            </div>
+            <div class="muted" style="margin-top:8px;">${escapeHtml(sensor.message || "No message available")}</div>
+          </div>
+        `;
+      }).join("") || `<div class="empty">No sensor trend points available for legend rendering.</div>`;
+    }
+
+    function renderAlerts(alerts) {
+      return alerts.map(alert => {
+        const severity = (alert.status || "NORMAL").toUpperCase();
+        const cardClass = severity === "CRITICAL" ? "alert-card red-border"
+          : severity === "WARNING" ? "alert-card amber-border"
+          : "alert-card";
+        return `
+          <div class="${cardClass}">
+            <div class="alert-row">
+              <span class="${badgeClass(severity)}">${escapeHtml(severity)}</span>
+              <span class="muted">${escapeHtml(new Date(alert.timestamp).toLocaleString("en-IN"))}</span>
+            </div>
+            <div style="margin-top:10px;font-weight:700;">${escapeHtml(alert.sensorType || "UNKNOWN")} | ${Number(alert.value || 0).toFixed(2)}</div>
+            <div class="muted" style="margin-top:6px;">Machine: ${escapeHtml(alert.machineId || selectedMachineId || "-")}</div>
+          </div>
+        `;
+      }).join("") || `<div class="empty">No active alerts for the selected machine.</div>`;
+    }
+
+    function renderAdvisory(alerts) {
+      const advisory = (alerts || []).find(alert => alert.aiAdvisory)?.aiAdvisory;
+      if (!advisory) {
+        return `
+          <div class="advisory-panel">
+            <div class="advisory-banner">
+              <span>AI ADVISORY | Not a control action | Rule engine has final authority</span>
+              <span class="badge amber">NO LIVE ADVISORY</span>
+            </div>
+            <div class="advisory-body">
+              <div class="advisory-copy">No live AI advisory is currently attached to the latest alert stream for this machine.</div>
+            </div>
+          </div>
+        `;
+      }
+
+      const recommendationId = advisory.recommendationId || `rec_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+
+      return `
+        <div class="advisory-panel">
+          <div class="advisory-banner">
+            <span>AI ADVISORY | Not a control action | Rule engine has final authority</span>
+            <span class="${badgeClass(advisory.confidence || "LOW")}">${escapeHtml(advisory.confidence || "LOW")}</span>
+          </div>
+          <div class="advisory-body">
+            <div class="advisory-copy">${escapeHtml(advisory.summary || advisory.analysis || "No AI summary available.")}</div>
+            <div class="advisory-meta">
+              <span class="badge blue">Risk Score ${escapeHtml(advisory.riskScore ?? "N/A")}</span>
+              <span class="badge blue">Source ${escapeHtml(advisory.dataSource || advisory.consensus || "N/A")}</span>
+              <span class="badge blue">Valid ${escapeHtml(advisory.validFor || "N/A")}</span>
+            </div>
+            <div class="muted">Recommended action: ${escapeHtml(advisory.recommendedAction || "None provided")}</div>
+            <div style="margin-top:16px;padding-top:12px;border-top:1px solid #e2e8f0;">
+              <div style="font-size:12px;color:#64748b;margin-bottom:8px;font-weight:600;">RATE THIS ADVISORY</div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button class="btn-vote accept" onclick="voteOnAdvisory('${escapeHtml(selectedMachineId)}', '${escapeHtml(recommendationId)}', 'ACCEPT')">✓ Accept</button>
+                <button class="btn-vote reject" onclick="voteOnAdvisory('${escapeHtml(selectedMachineId)}', '${escapeHtml(recommendationId)}', 'REJECT')">✗ Reject</button>
+                <button class="btn-vote neutral" onclick="voteOnAdvisory('${escapeHtml(selectedMachineId)}', '${escapeHtml(recommendationId)}', 'NEUTRAL')">○ Neutral</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderDetail(machine, trend, health, oee, alerts) {
+      const machineId = machine?.machineId || selectedMachineId || "-";
+      const detail = document.getElementById("machineDetail");
+      const oeeValue = Number(oee.oeePercent || 0);
+      detail.innerHTML = `
+        <div class="card full">
+          <h2>${escapeHtml(machineId)}</h2>
+          <p class="sub">Class: ${escapeHtml(machine?.machineClass || oee.machineClass || "unknown")} | Live source updates every 30 seconds</p>
+          <div class="kpi-row">
+            <div class="metric-box">
+              <div class="label">OEE</div>
+              <div class="value" style="color:${oeeColor(oeeValue)};">${oeeValue.toFixed(1)}%</div>
+            </div>
+            <div class="metric-box">
+              <div class="label">Availability</div>
+              <div class="value">${(Number(oee.availability || 0) * 100).toFixed(1)}%</div>
+            </div>
+            <div class="metric-box">
+              <div class="label">Performance</div>
+              <div class="value">${(Number(oee.performance || 0) * 100).toFixed(1)}%</div>
+            </div>
+            <div class="metric-box">
+              <div class="label">Quality</div>
+              <div class="value">${(Number(oee.quality || 0) * 100).toFixed(1)}%</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card full">
+          <h2>Machine Trend</h2>
+          <p class="sub">Line chart from <code>/api/machines/${escapeHtml(machineId)}/trend?hours=24</code></p>
+          <div class="chart-wrap"><canvas id="trendChart"></canvas></div>
+        </div>
+
+        <div class="card">
+          <h2>Sensor Health Legend</h2>
+          <p class="sub">Sensor quality from <code>/api/v1/sensor/health/${escapeHtml(machineId)}</code></p>
+          <div class="legend-list">${renderSensorHealthLegend(health, trend)}</div>
+        </div>
+
+        <div class="card">
+          <h2>Recent Alerts</h2>
+          <p class="sub">Latest 10 alerts from <code>/api/machines/${escapeHtml(machineId)}/alerts?limit=10</code></p>
+          <div class="alerts">${renderAlerts(alerts)}</div>
+        </div>
+
+        <div class="card full">
+          <h2>AI Advisory</h2>
+          <p class="sub">Confidence and advisory body from <code>AiAdvisoryWrapper</code></p>
+          ${renderAdvisory(alerts)}
+        </div>
+      `;
+
+      renderTrendChart(trend);
+    }
+
+    async function loadMachineDetail(machineId) {
+      const machine = machineCache.find(item => (item.machineId || item.deviceId || item.id) === machineId) || {};
+      const [trend, health, oee, alerts] = await Promise.all([
+        fetchJson("/api/machines/" + encodeURIComponent(machineId) + "/trend?hours=24"),
+        fetchJson("/api/v1/sensor/health/" + encodeURIComponent(machineId)),
+        fetchJson("/api/kpi/oee/" + encodeURIComponent(machineId)),
+        fetchJson("/api/machines/" + encodeURIComponent(machineId) + "/alerts?limit=10")
+      ]);
+      renderDetail(machine, trend, health, oee, alerts);
+    }
+
+    async function voteOnAdvisory(machineId, recommendationId, vote) {
+      try {
+        // Disable all vote buttons temporarily
+        document.querySelectorAll('.btn-vote').forEach(btn => btn.disabled = true);
+
+        const response = await fetch('/api/v1/ai-feedback/vote', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            machineId: machineId,
+            recommendationId: recommendationId,
+            vote: vote,
+            operatorId: 'OP-01' // Default operator ID
+          })
+        });
+
+        if (response.ok) {
+          // Show success feedback
+          const buttons = document.querySelectorAll('.btn-vote');
+          buttons.forEach(btn => {
+            if (btn.textContent.toLowerCase().includes(vote.toLowerCase())) {
+              btn.textContent = '✓ Voted';
+              btn.style.background = '#dcfce7';
+              btn.style.borderColor = '#16a34a';
+              btn.style.color = '#16a34a';
+            }
+          });
+
+          // Re-enable buttons after 2 seconds
+          setTimeout(() => {
+            buttons.forEach(btn => {
+              btn.disabled = false;
+              btn.textContent = btn.classList.contains('accept') ? '✓ Accept' :
+                               btn.classList.contains('reject') ? '✗ Reject' : '○ Neutral';
+              btn.style.background = '';
+              btn.style.borderColor = '';
+              btn.style.color = '';
+            });
+          }, 2000);
+        } else {
+          throw new Error('Vote submission failed');
+        }
+      } catch (error) {
+        console.error('Error voting on advisory:', error);
+        // Re-enable buttons on error
+        document.querySelectorAll('.btn-vote').forEach(btn => btn.disabled = false);
+        alert('Failed to submit vote. Please try again.');
+      }
+    }
+
+    refreshDashboard();
+    setInterval(refreshDashboard, 30000);
+  </script>
+</body>
+</html>

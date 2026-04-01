@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ARGUS Plant Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --line: #dbe4ee;
+      --text: #0f172a;
+      --muted: #64748b;
+      --accent: #2563eb;
+      --critical: #dc2626;
+      --warning: #d97706;
+      --normal: #16a34a;
+      --header: #1e293b;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: #1e293b;
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    header span {
+      color: white;
+      font-weight: 700;
+      font-size: 18px;
+    }
+
+    nav {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    nav a {
+      color: #94a3b8;
+      text-decoration: none;
+      font-size: 14px;
+    }
+
+    nav a.active {
+      color: #ffffff;
+    }
+
+    .page {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    .hero {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+
+    .hero h1 {
+      margin: 0;
+      font-size: 28px;
+    }
+
+    .hero p {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .stamp {
+      color: var(--muted);
+      font-size: 13px;
+      text-align: right;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 20px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
+    }
+
+    .full {
+      grid-column: 1 / -1;
+    }
+
+    .card h2 {
+      margin: 0 0 6px;
+      font-size: 18px;
+    }
+
+    .sub {
+      margin: 0 0 16px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .bar-kpi {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .metric {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 14px;
+      background: #f8fafc;
+    }
+
+    .metric .label {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .metric .value {
+      margin-top: 6px;
+      font-size: 24px;
+      font-weight: 800;
+    }
+
+    .chart-wrap {
+      height: 320px;
+    }
+
+    .table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+
+    .table th,
+    .table td {
+      padding: 12px 10px;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+    }
+
+    .row-critical td {
+      background: #fef2f2;
+      color: var(--critical);
+      font-weight: 700;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .green { background: #dcfce7; color: var(--normal); }
+    .amber { background: #fef3c7; color: var(--warning); }
+    .red { background: #fee2e2; color: var(--critical); }
+    .blue { background: #dbeafe; color: var(--accent); }
+
+    .cascade-panel {
+      border-radius: 18px;
+      padding: 18px;
+      border: 1px solid var(--line);
+      font-weight: 700;
+    }
+
+    .cascade-chain {
+      margin-top: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .chain-pill {
+      border-radius: 999px;
+      padding: 8px 12px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .summary-bar {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .arrow {
+      font-size: 28px;
+      display: inline-block;
+      color: var(--accent);
+    }
+
+    footer {
+      text-align: center;
+      padding: 24px;
+      color: #94a3b8;
+      font-size: 12px;
+    }
+
+    @media (max-width: 980px) {
+      .grid,
+      .summary-bar,
+      .bar-kpi {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .page {
+        padding: 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header style="position:sticky;top:0;z-index:100;background:#1e293b;padding:12px 24px;display:flex;align-items:center;justify-content:space-between;">
+    <span style="color:white;font-weight:700;font-size:18px;">
+      ARGUS — Industrial IoT Platform
+    </span>
+    <nav style="display:flex;gap:16px;">
+      <a href="/index.html" style="color:#94a3b8;text-decoration:none;font-size:14px;">Overview</a>
+      <a href="/machine.html" style="color:#94a3b8;text-decoration:none;font-size:14px;">Machine</a>
+      <a href="/safety.html" style="color:#94a3b8;text-decoration:none;font-size:14px;">Safety</a>
+      <a href="/plant.html" style="color:#ffffff;text-decoration:none;font-size:14px;">Plant</a>
+      <a href="/compliance.html" style="color:#94a3b8;text-decoration:none;font-size:14px;">Compliance</a>
+      <a href="/ptw.html" style="color:#94a3b8;text-decoration:none;font-size:14px;">PTW</a>
+    </nav>
+  </header>
+
+  <main class="page">
+    <section class="hero">
+      <div>
+        <h1>Plant-Wide Operations Dashboard</h1>
+        <p>Top machine OEE, zone alerts, cascade risk, and live weather safety summary.</p>
+      </div>
+      <div class="stamp" id="lastUpdated">Loading plant telemetry...</div>
+    </section>
+
+    <section class="grid">
+      <div class="card full">
+        <h2>Plant OEE Summary</h2>
+        <p class="sub">Top 5 live machines from <code>/api/kpi/oee/{machineId}</code></p>
+        <div class="bar-kpi">
+          <div class="metric">
+            <div class="label">Overall Plant OEE</div>
+            <div class="value" id="overallOee">0.0%</div>
+          </div>
+          <div class="metric">
+            <div class="label">Machines Evaluated</div>
+            <div class="value" id="machineCount">0</div>
+          </div>
+          <div class="metric">
+            <div class="label">Critical Machines</div>
+            <div class="value" id="criticalMachines">0</div>
+          </div>
+        </div>
+        <div class="chart-wrap"><canvas id="oeeChart"></canvas></div>
+      </div>
+
+      <div class="card">
+        <h2>Active Alerts By Zone</h2>
+        <p class="sub">Grouped from <code>/api/machines</code> and per-machine alerts</p>
+        <div id="zoneTableWrap">Loading zone alert summary...</div>
+      </div>
+
+      <div class="card">
+        <h2>Cascade Risk Indicator</h2>
+        <p class="sub">Compressor alert chain impact</p>
+        <div id="cascadeWrap">Evaluating cascade dependencies...</div>
+      </div>
+
+      <div class="card full">
+        <h2>Weather + Safety Summary</h2>
+        <p class="sub">WBGT, wind, wind direction, and maximum NH3 zone value</p>
+        <div id="weatherSummary" class="summary-bar">Loading safety summary...</div>
+      </div>
+    </section>
+  </main>
+
+  <footer style="text-align:center;padding:24px;color:#94a3b8;font-size:12px;">
+    ARGUS — Event-Driven Industrial IoT Monitoring Platform |
+    AI outputs are advisory only — not control instructions |
+    Rule engine has final authority on all CRITICAL alerts
+  </footer>
+
+  <script>
+    let oeeChart = null;
+
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#39;");
+    }
+
+    function arrowForDirection(direction) {
+      const map = {
+        NORTH: "↑",
+        NORTHEAST: "↗",
+        EAST: "→",
+        SOUTHEAST: "↘",
+        SOUTH: "↓",
+        SOUTHWEST: "↙",
+        WEST: "←",
+        NORTHWEST: "↖"
+      };
+      return map[String(direction || "").toUpperCase()] || "↑";
+    }
+
+    function zoneFromMachine(machine) {
+      if (machine.location) return String(machine.location).toUpperCase();
+      const machineClass = String(machine.machineClass || "").toUpperCase();
+      if (machineClass === "COMPRESSOR") return "SYNTHESIS";
+      if (machineClass === "PUMP") return "UTILITY";
+      if (machineClass === "REACTOR") return "UREA_HP";
+      return machineClass || "PLANT";
+    }
+
+    async function fetchJson(url) {
+      const response = await fetch(url);
+      if (!response.ok) {
+        throw new Error(url + " -> " + response.status);
+      }
+      return response.json();
+    }
+
+    function drawOeeChart(items) {
+      const canvas = document.getElementById("oeeChart");
+      if (oeeChart) {
+        oeeChart.destroy();
+      }
+
+      oeeChart = new Chart(canvas.getContext("2d"), {
+        type: "bar",
+        data: {
+          labels: items.map(item => item.machineId),
+          datasets: [{
+            label: "OEE %",
+            data: items.map(item => item.oeePercent),
+            backgroundColor: items.map(item => item.oeePercent >= 85 ? "#16a34a" : item.oeePercent >= 70 ? "#d97706" : "#dc2626"),
+            borderRadius: 10
+          }]
+        },
+        options: {
+          indexAxis: "y",
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false }
+          },
+          scales: {
+            x: {
+              min: 0,
+              max: 100,
+              ticks: { color: "#64748b" },
+              grid: { color: "#e2e8f0" }
+            },
+            y: {
+              ticks: { color: "#64748b" },
+              grid: { display: false }
+            }
+          }
+        }
+      });
+    }
+
+    function renderZoneTable(zoneMap) {
+      const rows = Object.values(zoneMap).sort((a, b) => b.critical - a.critical || b.warning - a.warning);
+      return `
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Zone</th>
+              <th>CRITICAL</th>
+              <th>WARNING</th>
+              <th>Last Updated</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.map(row => `
+              <tr class="${row.critical > 0 ? "row-critical" : ""}">
+                <td>${escapeHtml(row.zone)}</td>
+                <td>${row.critical}</td>
+                <td>${row.warning}</td>
+                <td>${escapeHtml(row.lastUpdated || "-")}</td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      `;
+    }
+
+    function renderCascadePanel(hasCriticalCompressor, hasWarningCompressor) {
+      if (hasCriticalCompressor) {
+        return `
+          <div class="cascade-panel" style="background:#fef2f2;border-color:#fecaca;color:#991b1b;">
+            COMPRESSOR CRITICAL -> NH3 SYNTHESIS LOOP AT RISK -> UREA PLANT FEED AT RISK
+            <div class="cascade-chain">
+              <span class="chain-pill red">COMPRESSOR CRITICAL</span>
+              <span class="chain-pill red">NH3 SYNTHESIS LOOP AT RISK</span>
+              <span class="chain-pill red">UREA PLANT FEED AT RISK</span>
+            </div>
+          </div>
+        `;
+      }
+
+      if (hasWarningCompressor) {
+        return `
+          <div class="cascade-panel" style="background:#fffbeb;border-color:#fde68a;color:#92400e;">
+            Compressor warning detected. Synthesis loop stability should be watched.
+            <div class="cascade-chain">
+              <span class="chain-pill amber">COMPRESSOR WARNING</span>
+              <span class="chain-pill amber">SYNTHESIS LOOP WATCH</span>
+              <span class="chain-pill amber">UREA FEED WATCH</span>
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="cascade-panel" style="background:#f0fdf4;border-color:#bbf7d0;color:#166534;">
+          No cascade risk detected.
+          <div class="cascade-chain">
+            <span class="chain-pill green">ALL NORMAL</span>
+          </div>
+        </div>
+      `;
+    }
+
+    function summaryCard(label, value, className, suffix = "") {
+      return `
+        <div class="metric">
+          <div class="label">${escapeHtml(label)}</div>
+          <div class="value ${className || ""}">${escapeHtml(value)}${suffix}</div>
+        </div>
+      `;
+    }
+
+    async function refreshPlant() {
+      try {
+        const machines = await fetchJson("/api/machines");
+        const topMachines = machines.slice(0, 5);
+        const oeeRows = await Promise.all(topMachines.map(async machine => {
+          const oee = await fetchJson("/api/kpi/oee/" + encodeURIComponent(machine.machineId));
+          return {
+            machineId: machine.machineId,
+            machineClass: machine.machineClass,
+            oeePercent: Number(oee.oeePercent || 0)
+          };
+        }));
+
+        const overallOee = oeeRows.length ? (oeeRows.reduce((sum, item) => sum + item.oeePercent, 0) / oeeRows.length) : 0;
+        document.getElementById("overallOee").textContent = overallOee.toFixed(1) + "%";
+        document.getElementById("machineCount").textContent = String(oeeRows.length);
+        document.getElementById("criticalMachines").textContent = String(machines.filter(machine => String(machine.status || "").toUpperCase() === "CRITICAL").length);
+        drawOeeChart(oeeRows);
+
+        const alertLists = await Promise.all(machines.map(machine =>
+          fetchJson("/api/machines/" + encodeURIComponent(machine.machineId) + "/alerts?limit=10")
+            .then(alerts => ({ machine, alerts }))
+        ));
+
+        const zoneMap = {};
+        let hasCriticalCompressor = false;
+        let hasWarningCompressor = false;
+
+        alertLists.forEach(entry => {
+          const zone = zoneFromMachine(entry.machine);
+          if (!zoneMap[zone]) {
+            zoneMap[zone] = { zone, critical: 0, warning: 0, lastUpdated: "-" };
+          }
+          entry.alerts.forEach(alert => {
+            const severity = String(alert.status || "").toUpperCase();
+            if (severity === "CRITICAL") zoneMap[zone].critical += 1;
+            if (severity === "WARNING") zoneMap[zone].warning += 1;
+            if (alert.timestamp && (zoneMap[zone].lastUpdated === "-" || alert.timestamp > zoneMap[zone].lastUpdated)) {
+              zoneMap[zone].lastUpdated = alert.timestamp;
+            }
+            if (String(entry.machine.machineClass || "").toLowerCase() === "compressor") {
+              if (severity === "CRITICAL") hasCriticalCompressor = true;
+              if (severity === "WARNING") hasWarningCompressor = true;
+            }
+          });
+        });
+
+        document.getElementById("zoneTableWrap").innerHTML = renderZoneTable(zoneMap);
+        document.getElementById("cascadeWrap").innerHTML = renderCascadePanel(hasCriticalCompressor, hasWarningCompressor);
+
+        const [weather, zones] = await Promise.all([
+          fetchJson("/api/v1/weather/current"),
+          fetchJson("/api/v1/safety/nh3-zones")
+        ]);
+        const maxNh3 = zones.reduce((max, zone) => Math.max(max, Number(zone.ppm || 0)), 0);
+        const direction = zones[0]?.nh3DispersionDirection || "NORTH";
+
+        document.getElementById("weatherSummary").innerHTML = [
+          summaryCard("WBGT", Number(weather.wbgt || 0).toFixed(1), ""),
+          summaryCard("Wind Speed", Number(weather.windSpeed || 0).toFixed(1), "", " m/s"),
+          `
+            <div class="metric">
+              <div class="label">Wind Direction</div>
+              <div class="value" style="display:flex;align-items:center;gap:10px;">
+                <span class="arrow">${arrowForDirection(direction)}</span>
+                <span>${escapeHtml(direction)}</span>
+              </div>
+            </div>
+          `,
+          summaryCard("NH3 Max Zone", maxNh3.toFixed(1), maxNh3 > 25 ? "red" : maxNh3 > 10 ? "amber" : "green", " ppm")
+        ].join("");
+
+        document.getElementById("lastUpdated").textContent = "Last updated: " + new Date().toLocaleString("en-IN");
+      } catch (error) {
+        document.getElementById("lastUpdated").textContent = "Plant dashboard unavailable: " + error.message;
+      }
+    }
+
+    refreshPlant();
+    setInterval(refreshPlant, 30000);
+  </script>
+</body>
+</html>

@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ARGUS Compliance Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --line: #dbe4ee;
+      --text: #0f172a;
+      --muted: #64748b;
+      --accent: #2563eb;
+      --critical: #dc2626;
+      --warning: #d97706;
+      --normal: #16a34a;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: #1e293b;
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    header span {
+      color: white;
+      font-weight: 700;
+      font-size: 18px;
+    }
+
+    nav {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    nav a {
+      color: #94a3b8;
+      text-decoration: none;
+      font-size: 14px;
+    }
+
+    nav a.active {
+      color: #ffffff;
+    }
+
+    .page {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    .hero {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+
+    .hero h1 {
+      margin: 0;
+      font-size: 28px;
+    }
+
+    .hero p {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .stamp {
+      color: var(--muted);
+      font-size: 13px;
+      text-align: right;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 20px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
+    }
+
+    .full {
+      grid-column: 1 / -1;
+    }
+
+    .card h2 {
+      margin: 0 0 6px;
+      font-size: 18px;
+    }
+
+    .sub {
+      margin: 0 0 16px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .score-row {
+      display: grid;
+      grid-template-columns: 220px 1fr;
+      gap: 18px;
+      align-items: center;
+    }
+
+    .score {
+      font-size: 64px;
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      margin-top: 12px;
+    }
+
+    .green { background: #dcfce7; color: var(--normal); }
+    .amber { background: #fef3c7; color: var(--warning); }
+    .red { background: #fee2e2; color: var(--critical); }
+
+    .bars {
+      display: grid;
+      gap: 12px;
+    }
+
+    .bar-label {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 6px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .track {
+      width: 100%;
+      height: 12px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      overflow: hidden;
+    }
+
+    .fill {
+      height: 100%;
+      border-radius: 999px;
+    }
+
+    .table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+
+    .table th,
+    .table td {
+      padding: 12px 10px;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+    }
+
+    .due-soon td {
+      background: #fef2f2;
+      color: var(--critical);
+      font-weight: 700;
+    }
+
+    .metric-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .metric {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 14px;
+      background: #f8fafc;
+    }
+
+    .metric .label {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .metric .value {
+      margin-top: 6px;
+      font-size: 22px;
+      font-weight: 800;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+
+    button {
+      border: 0;
+      border-radius: 12px;
+      padding: 12px 16px;
+      background: var(--accent);
+      color: white;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    button.secondary {
+      background: #0f172a;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.5);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 200;
+    }
+
+    .modal {
+      width: min(720px, 100%);
+      background: white;
+      border-radius: 20px;
+      border: 1px solid var(--line);
+      box-shadow: 0 20px 60px rgba(15, 23, 42, 0.2);
+      padding: 20px;
+    }
+
+    pre {
+      margin: 0;
+      max-height: 360px;
+      overflow: auto;
+      background: #f8fafc;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 14px;
+      font-size: 12px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .chart-wrap {
+      height: 260px;
+      margin-top: 16px;
+    }
+
+    footer {
+      text-align: center;
+      padding: 24px;
+      color: #94a3b8;
+      font-size: 12px;
+    }
+
+    @media (max-width: 980px) {
+      .grid,
+      .metric-grid,
+      .score-row {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .page {
+        padding: 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header style="position:sticky;top:0;z-index:100;background:#1e293b;padding:12px 24px;display:flex;align-items:center;justify-content:space-between;">
+    <span style="color:white;font-weight:700;font-size:18px;">
+      ARGUS — Industrial IoT Platform
+    </span>
+    <nav style="display:flex;gap:16px;">
+      <a href="/index.html" style="color:#94a3b8;text-decoration:none;font-size:14px;">Overview</a>
+      <a href="/machine.html" style="color:#94a3b8;text-decoration:none;font-size:14px;">Machine</a>
+      <a href="/safety.html" style="color:#94a3b8;text-decoration:none;font-size:14px;">Safety</a>
+      <a href="/plant.html" style="color:#94a3b8;text-decoration:none;font-size:14px;">Plant</a>
+      <a href="/compliance.html" style="color:#ffffff;text-decoration:none;font-size:14px;">Compliance</a>
+      <a href="/ptw.html" style="color:#94a3b8;text-decoration:none;font-size:14px;">PTW</a>
+    </nav>
+  </header>
+
+  <main class="page">
+    <section class="hero">
+      <div>
+        <h1>Compliance Dashboard</h1>
+        <p>Overall compliance score, inspection watchlist, statutory actions, and demo environmental view.</p>
+      </div>
+      <div class="stamp" id="lastUpdated">Loading compliance telemetry...</div>
+    </section>
+
+    <section class="grid">
+      <div class="card full">
+        <h2>Overall Compliance Score</h2>
+        <p class="sub">Live score from <code>/api/v1/compliance/ocs-score</code></p>
+        <div id="ocsWrap">Loading OCS score...</div>
+        <div class="chart-wrap"><canvas id="ocsChart"></canvas></div>
+      </div>
+
+      <div id="sil-status-panel"></div>
+
+      <div id="sprint8-readiness-panel"></div>
+
+      <div class="card">
+        <h2>Inspection Due Dates</h2>
+        <p class="sub">Static demo data - live integration Sprint 5</p>
+        <div id="inspectionWrap"></div>
+      </div>
+
+      <div class="card">
+        <h2>Environmental Parameters</h2>
+        <p class="sub">Static demo data - CEMS integration Sprint 4</p>
+        <div class="metric-grid" id="environmentWrap"></div>
+      </div>
+
+      <div class="card full">
+        <h2>Statutory Actions</h2>
+        <p class="sub">Form 7 preview modal and CSV export from current demo values</p>
+        <div style="display:flex;gap:10px;margin-top:20px;flex-wrap:wrap">
+          <button onclick="window.open('/api/v1/compliance/report','_blank')"
+                  style="background:#2563eb;color:#fff;border:none;
+                         border-radius:8px;padding:10px 20px;font-size:14px;
+                         font-weight:600;cursor:pointer;">
+            📄 View Audit Report (JSON)
+          </button>
+          <button onclick="downloadCsv()"
+                  style="background:#1e293b;color:#94a3b8;
+                         border:1px solid #334155;border-radius:8px;
+                         padding:10px 20px;font-size:14px;cursor:pointer;">
+            ⬇ Download KPI CSV
+          </button>
+          <button onclick="window.print()"
+                  style="background:#1e293b;color:#94a3b8;
+                         border:1px solid #334155;border-radius:8px;
+                         padding:10px 20px;font-size:14px;cursor:pointer;">
+            🖨 Print Dashboard
+          </button>
+        </div>
+        <div class="metric-grid">
+          <div class="metric">
+            <div class="label">Submission State</div>
+            <div class="value">DRAFT</div>
+          </div>
+          <div class="metric">
+            <div class="label">Reporting Period</div>
+            <div class="value" id="reportingPeriod">Current Month</div>
+          </div>
+          <div class="metric">
+            <div class="label">Data Mode</div>
+            <div class="value">DEMO DATA</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="modalBackdrop" class="modal-backdrop">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px;">
+        <h2 style="margin:0;font-size:20px;">Form 7 Preview</h2>
+        <button id="closeModal" class="secondary" style="padding:10px 14px;">Close</button>
+      </div>
+      <pre id="modalContent">{}</pre>
+    </div>
+  </div>
+
+  <footer style="text-align:center;padding:24px;color:#94a3b8;font-size:12px;">
+    ARGUS — Event-Driven Industrial IoT Monitoring Platform |
+    AI outputs are advisory only — not control instructions |
+    Rule engine has final authority on all CRITICAL alerts
+  </footer>
+
+  <script>
+    let ocsChart = null;
+    let latestOcs = null;
+
+    const inspections = [
+      { machine: "COMP-01", last: "2026-03-01", next: "2026-03-24", status: "DUE_SOON" },
+      { machine: "PUMP-01", last: "2026-03-08", next: "2026-04-07", status: "ON_TRACK" },
+      { machine: "REACT-01", last: "2026-03-10", next: "2026-04-09", status: "ON_TRACK" },
+      { machine: "TURB-01", last: "2026-03-14", next: "2026-03-27", status: "DUE_SOON" },
+      { machine: "BOILER-01", last: "2026-03-03", next: "2026-04-02", status: "ON_TRACK" }
+    ];
+
+    const environmental = [
+      { label: "NH3 Stack", value: "18 mg/Nm3", status: "GREEN" },
+      { label: "CPCB Limit", value: "50 mg/Nm3", status: "GREEN" },
+      { label: "CEMS Status", value: "Sprint 4", status: "AMBER" }
+    ];
+
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#39;");
+    }
+
+    async function fetchJson(url) {
+      const response = await fetch(url);
+      if (!response.ok) {
+        throw new Error(url + " -> " + response.status);
+      }
+      return response.json();
+    }
+
+    function bar(label, value, color) {
+      return `
+        <div>
+          <div class="bar-label"><span>${escapeHtml(label)}</span><strong>${Number(value).toFixed(1)}%</strong></div>
+          <div class="track"><div class="fill" style="width:${Number(value)}%;background:${color};"></div></div>
+        </div>
+      `;
+    }
+
+    function drawOcsChart(data) {
+      const canvas = document.getElementById("ocsChart");
+      if (ocsChart) {
+        ocsChart.destroy();
+      }
+
+      ocsChart = new Chart(canvas.getContext("2d"), {
+        type: "bar",
+        data: {
+          labels: ["Machine", "Human", "Environmental"],
+          datasets: [{
+            label: "Compliance %",
+            data: [
+              Number(data.machineCompliance || 0),
+              Number(data.humanCompliance || 0),
+              Number(data.environmentalCompliance || 0)
+            ],
+            backgroundColor: ["#2563eb", "#16a34a", "#d97706"],
+            borderRadius: 10
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            y: {
+              min: 0,
+              max: 100,
+              ticks: { color: "#64748b" },
+              grid: { color: "#e2e8f0" }
+            },
+            x: {
+              ticks: { color: "#64748b" },
+              grid: { display: false }
+            }
+          }
+        }
+      });
+    }
+
+    function renderInspections() {
+      document.getElementById("inspectionWrap").innerHTML = `
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Machine</th>
+              <th>Last Inspection</th>
+              <th>Next Due</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${inspections.map(item => `
+              <tr class="${item.status === "DUE_SOON" ? "due-soon" : ""}">
+                <td>${escapeHtml(item.machine)}</td>
+                <td>${escapeHtml(item.last)}</td>
+                <td>${escapeHtml(item.next)}</td>
+                <td>${escapeHtml(item.status)}</td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      `;
+    }
+
+    function renderEnvironmental() {
+      document.getElementById("environmentWrap").innerHTML = environmental.map(item => `
+        <div class="metric">
+          <div class="label">${escapeHtml(item.label)}</div>
+          <div class="value ${item.status === "GREEN" ? "green" : "amber"}">${escapeHtml(item.value)}</div>
+        </div>
+      `).join("");
+    }
+
+    function openModal(payload) {
+      document.getElementById("modalContent").textContent = JSON.stringify(payload, null, 2);
+      document.getElementById("modalBackdrop").style.display = "flex";
+    }
+
+    function closeModal() {
+      document.getElementById("modalBackdrop").style.display = "none";
+    }
+
+    function downloadCsv() {
+      const rows = [
+        ['KPI','Value','Unit','Status','Threshold'],
+        ['OEE','84.7','%','GREEN','85.0'],
+        ['CRITICAL Alerts','3','count','YELLOW','0'],
+        ['Acknowledgement Rate','100.0','%','GREEN','100.0'],
+        ['NH3 TWA Max','18.4','ppm','GREEN','25.0'],
+        ['WBGT Peak','31.2','degC','YELLOW','30.0'],
+        ['Sensor Health GOOD','21','count','GREEN','20'],
+        ['PTW Compliance','100.0','%','GREEN','100.0']
+      ];
+      const csv = rows.map(r => r.join(',')).join('\n');
+      const a   = document.createElement('a');
+      a.href    = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
+      a.download = `ARGUS_KPI_${new Date().toISOString().split('T')[0]}.csv`;
+      a.click();
+    }
+
+    async function refreshCompliance() {
+      try {
+        latestOcs = await fetchJson("/api/v1/compliance/ocs-score");
+        const score = Number(latestOcs.overallComplianceScore || 0);
+        document.getElementById("ocsWrap").innerHTML = `
+          <div class="score-row">
+            <div>
+              <div class="score">${score.toFixed(1)}%</div>
+              <div class="status-chip ${String(latestOcs.status).toUpperCase() === "GREEN" ? "green" : "amber"}">${escapeHtml(latestOcs.status)}</div>
+            </div>
+            <div>
+              <div class="bars">
+                ${bar("Machine", latestOcs.machineCompliance, "#2563eb")}
+                ${bar("Human", latestOcs.humanCompliance, "#16a34a")}
+                ${bar("Environmental", latestOcs.environmentalCompliance, "#d97706")}
+              </div>
+              <div style="margin-top:14px;color:#64748b;font-size:13px;">${escapeHtml(latestOcs.formula)}</div>
+              <div style="margin-top:6px;color:#64748b;font-size:13px;">${escapeHtml(latestOcs.note || "Demo data")}</div>
+            </div>
+          </div>
+        `;
+        drawOcsChart(latestOcs);
+        document.getElementById("reportingPeriod").textContent = (latestOcs.period || "last_30_days").replaceAll("_", " ");
+        document.getElementById("lastUpdated").textContent = "Last updated: " + new Date().toLocaleString("en-IN");
+      } catch (error) {
+        document.getElementById("ocsWrap").textContent = "Compliance dashboard unavailable: " + error.message;
+        document.getElementById("lastUpdated").textContent = "Compliance dashboard unavailable: " + error.message;
+      }
+    }
+
+    document.getElementById("form7Button").addEventListener("click", () => {
+      const payload = {
+        form: "Form 7",
+        generatedAt: new Date().toISOString(),
+        plant: "ARGUS Demo Plant",
+        reportingPeriod: latestOcs?.period || "last_30_days",
+        overallComplianceScore: latestOcs?.overallComplianceScore ?? 0,
+        machineCompliance: latestOcs?.machineCompliance ?? 0,
+        humanCompliance: latestOcs?.humanCompliance ?? 0,
+        environmentalCompliance: latestOcs?.environmentalCompliance ?? 0,
+        note: "Static demo data - live legal integration Sprint 5"
+      };
+      openModal(payload);
+    });
+
+    document.getElementById("exportButton").addEventListener("click", downloadCsv);
+    document.getElementById("closeModal").addEventListener("click", closeModal);
+    document.getElementById("modalBackdrop").addEventListener("click", event => {
+      if (event.target.id === "modalBackdrop") closeModal();
+    });
+
+    renderInspections();
+    renderEnvironmental();
+    loadSilStatus();
+    loadSprint8Readiness();
+    refreshCompliance();
+    setInterval(refreshCompliance, 60000);
+
+    async function loadSilStatus() {
+      try {
+        const r = await fetch('/api/v1/compliance/sil-status');
+        const d = await r.json();
+        const el = document.getElementById('sil-status-panel');
+        if (!el) return;
+        el.innerHTML = `
+          <div style="background:#1e293b;border-radius:12px;
+                      padding:16px;margin-bottom:20px;
+                      border-left:4px solid #d97706">
+            <div style="display:flex;align-items:center;
+                        gap:10px;margin-bottom:10px">
+              <span style="font-size:12px;font-weight:700;
+                           background:#431407;color:#fbbf24;
+                           padding:3px 10px;border-radius:12px">
+                SIL ASSESSMENT — NOT COMPLETED
+              </span>
+              <span style="font-size:12px;color:#64748b">
+                IEC 61511:2016 Clause 9.3
+              </span>
+            </div>
+            <div style="font-size:13px;color:#94a3b8;line-height:1.6">
+              ${d.sifsNotAssessed} of ${d.sifsRegistered} safety functions
+              require LOPA before production deployment.<br>
+              Platform status: <strong style="color:#fbbf24">
+              ${d.platformStatus}</strong><br>
+              <span style="font-size:11px;color:#64748b">
+                ${d.architectureNote}
+              </span>
+            </div>
+          </div>`;
+      } catch { /* non-critical */ }
+    }
+
+    async function loadSprint8Readiness() {
+      try {
+        const r = await fetch('/api/v1/compliance/sprint8-readiness');
+        const d = await r.json();
+        const el = document.getElementById('sprint8-readiness-panel');
+        if (!el) return;
+        el.innerHTML = `
+          <div class="card">
+            <h2>Sprint 8 Readiness</h2>
+            <p class="sub">Repo-deliverable readiness for OPC-UA, load testing, and LOPA workpack.</p>
+            <div class="metric-grid">
+              <div class="metric">
+                <div class="label">OPC-UA</div>
+                <div class="value">${escapeHtml(d.opcUaReadiness?.status || "UNKNOWN")}</div>
+              </div>
+              <div class="metric">
+                <div class="label">Load Test</div>
+                <div class="value">${escapeHtml(d.loadTesting?.status || "UNKNOWN")}</div>
+              </div>
+              <div class="metric">
+                <div class="label">LOPA</div>
+                <div class="value">${escapeHtml(d.lopa?.status || "UNKNOWN")}</div>
+              </div>
+            </div>
+            <div style="margin-top:14px;color:#64748b;font-size:13px;line-height:1.7;">
+              ${escapeHtml(d.productionGate || "")}
+            </div>
+          </div>`;
+      } catch { /* non-critical */ }
+    }
+  </script>
+</body>
+</html>

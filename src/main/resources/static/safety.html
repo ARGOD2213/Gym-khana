@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ARGUS Safety Dashboard</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --line: #dbe4ee;
+      --text: #0f172a;
+      --muted: #64748b;
+      --accent: #2563eb;
+      --critical: #dc2626;
+      --warning: #d97706;
+      --normal: #16a34a;
+      --header: #1e293b;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: var(--header);
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    header span {
+      color: white;
+      font-weight: 700;
+      font-size: 18px;
+    }
+
+    nav {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    nav a {
+      color: #94a3b8;
+      text-decoration: none;
+      font-size: 14px;
+    }
+
+    nav a.active {
+      color: #ffffff;
+    }
+
+    .page {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    .hero {
+      margin-bottom: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .hero h1 {
+      margin: 0;
+      font-size: 28px;
+    }
+
+    .hero p {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .stamp {
+      color: var(--muted);
+      font-size: 13px;
+      text-align: right;
+    }
+
+    .alert-banner {
+      display: none;
+      margin-bottom: 20px;
+      padding: 14px 16px;
+      border-radius: 14px;
+      border: 1px solid #fecaca;
+      background: #fef2f2;
+      color: var(--critical);
+      font-weight: 700;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 20px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
+    }
+
+    .card.full {
+      grid-column: 1 / -1;
+    }
+
+    .card h2 {
+      margin: 0 0 6px;
+      font-size: 18px;
+    }
+
+    .card .sub {
+      margin: 0 0 16px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .wbgt-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+
+    .wbgt-value {
+      font-size: 54px;
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .badge-green {
+      background: #dcfce7;
+      color: var(--normal);
+    }
+
+    .badge-amber {
+      background: #fef3c7;
+      color: var(--warning);
+    }
+
+    .badge-red {
+      background: #fee2e2;
+      color: var(--critical);
+    }
+
+    .meta-list {
+      margin-top: 14px;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .metric {
+      background: #f8fafc;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 12px;
+    }
+
+    .metric .label {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .metric .value {
+      margin-top: 6px;
+      font-size: 20px;
+      font-weight: 700;
+    }
+
+    .zone-list,
+    .table {
+      display: grid;
+      gap: 12px;
+    }
+
+    .zone-card {
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 14px;
+      background: #f8fafc;
+    }
+
+    .zone-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+
+    .zone-title {
+      font-weight: 700;
+      font-size: 15px;
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 12px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+    }
+
+    .zone-meta {
+      margin-top: 10px;
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .dispersion {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .evacuation {
+      font-weight: 700;
+    }
+
+    .evacuation.red {
+      color: var(--critical);
+    }
+
+    .gauge-track {
+      width: 100%;
+      height: 18px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      overflow: hidden;
+      margin: 14px 0;
+    }
+
+    .gauge-fill {
+      height: 100%;
+      border-radius: 999px;
+    }
+
+    .fatigue-score {
+      font-size: 48px;
+      font-weight: 800;
+      line-height: 1;
+      margin-bottom: 10px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 12px 10px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    tbody tr.good-row {
+      background: #f0fdf4;
+    }
+
+    tbody tr.suspect-row {
+      background: #fffbeb;
+    }
+
+    tbody tr.bad-row,
+    tbody tr.due-row {
+      background: #fef2f2;
+    }
+
+    .ptw-note,
+    .small-note {
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 12px;
+    }
+
+    footer {
+      text-align: center;
+      padding: 24px;
+      color: #94a3b8;
+      font-size: 12px;
+    }
+
+    @media (max-width: 960px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+
+      .meta-list {
+        grid-template-columns: 1fr;
+      }
+
+      .page {
+        padding: 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header style="position:sticky;top:0;z-index:100;background:#1e293b;padding:12px 24px;display:flex;align-items:center;justify-content:space-between;">
+    <span style="color:white;font-weight:700;font-size:18px;">
+      ARGUS — Industrial IoT Platform
+    </span>
+    <nav style="display:flex;gap:16px;">
+      <a href="/index.html" style="color:#94a3b8;text-decoration:none;font-size:14px;">Overview</a>
+      <a href="/machine.html" style="color:#94a3b8;text-decoration:none;font-size:14px;">Machine</a>
+      <a href="/safety.html" style="color:#ffffff;text-decoration:none;font-size:14px;">Safety</a>
+      <a href="/plant.html" style="color:#94a3b8;text-decoration:none;font-size:14px;">Plant</a>
+      <a href="/compliance.html" style="color:#94a3b8;text-decoration:none;font-size:14px;">Compliance</a>
+      <a href="/ptw.html" style="color:#94a3b8;text-decoration:none;font-size:14px;">PTW</a>
+    </nav>
+  </header>
+
+  <main class="page">
+    <section class="hero">
+      <div>
+        <h1>Human Safety Dashboard</h1>
+        <p>Live WBGT, NH3 dispersion, fatigue score, and sensor health.</p>
+      </div>
+      <div class="stamp" id="lastUpdated">Refreshing live safety data...</div>
+    </section>
+
+    <div class="alert-banner" id="nh3AlertBanner"></div>
+
+    <section class="grid">
+      <article class="card">
+        <h2>Section 1 - WBGT</h2>
+        <p class="sub">Live feed from <code>/api/v1/weather/current</code></p>
+        <div id="wbgtSection">Loading WBGT...</div>
+      </article>
+
+      <article class="card">
+        <h2>Section 2 - NH3 Dispersion</h2>
+        <p class="sub">Live feed from <code>/api/v1/safety/nh3-zones</code></p>
+        <div id="nh3Section" class="zone-list">Loading NH3 zone data...</div>
+      </article>
+
+      <article class="card">
+        <h2>Section 3 - Worker Fatigue</h2>
+        <p class="sub">Live feed from <code>/api/v1/safety/fatigue-score</code></p>
+        <div id="fatigueSection">Loading fatigue score...</div>
+      </article>
+
+      <article class="card">
+        <h2>Section 4 - Sensor Health</h2>
+        <p class="sub">Live feed from <code>/api/v1/sensor/health/COMP-01</code></p>
+        <div id="sensorHealthSection">Loading sensor health...</div>
+      </article>
+
+      <article class="card full">
+        <h2>Section 5 - PTW Status</h2>
+        <p class="sub">Static demo data - Sprint 4 integration</p>
+        <div id="ptwSection"></div>
+      </article>
+    </section>
+  </main>
+
+  <footer style="text-align:center;padding:24px;color:#94a3b8;font-size:12px;">
+    ARGUS — Event-Driven Industrial IoT Monitoring Platform |
+    AI outputs are advisory only — not control instructions |
+    Rule engine has final authority on all CRITICAL alerts
+  </footer>
+
+  <script>
+    const STATUS_CLASS = {
+      NORMAL: "badge-green",
+      CAUTION: "badge-green",
+      "75_25": "badge-amber",
+      "50_50": "badge-amber",
+      RESTRICTED: "badge-amber",
+      "25_75": "badge-red",
+      STOP_OUTDOOR_WORK: "badge-red",
+      WARNING: "badge-amber",
+      CRITICAL: "badge-red",
+      GOOD: "badge-green",
+      SUSPECT: "badge-amber",
+      BAD: "badge-red",
+      CALIBRATION_DUE: "badge-red"
+    };
+
+    const PTW_ROWS = [
+      { zone: "SYNTHESIS", type: "Hot Work", status: "ACTIVE", expires: "18:00" },
+      { zone: "COMPRESSOR", type: "Confined Space", status: "ISSUED", expires: "16:00" },
+      { zone: "STORAGE", type: "Work at Height", status: "CLOSED", expires: "-" },
+      { zone: "UREA_HP", type: "Maintenance", status: "NONE", expires: "-" }
+    ];
+
+    function badgeClass(status) {
+      return STATUS_CLASS[status] || "badge-green";
+    }
+
+    function arrow(direction) {
+      switch ((direction || "").toUpperCase()) {
+        case "NORTH": return "&uarr;";
+        case "NORTHEAST": return "&nearr;";
+        case "EAST": return "&rarr;";
+        case "SOUTHEAST": return "&searr;";
+        case "SOUTH": return "&darr;";
+        case "SOUTHWEST": return "&swarr;";
+        case "WEST": return "&larr;";
+        case "NORTHWEST": return "&nwarr;";
+        default: return "&rarr;";
+      }
+    }
+
+    function colorForBand(band) {
+      if (band === "NORMAL" || band === "CAUTION") return "var(--normal)";
+      if (band === "75_25" || band === "50_50" || band === "RESTRICTED") return "var(--warning)";
+      return "var(--critical)";
+    }
+
+    function renderWbgtCard(data) {
+      const band = data.wbgtWorkRestBand || "NORMAL";
+      const color = colorForBand(band);
+      document.getElementById("wbgtSection").innerHTML = `
+        <div class="wbgt-row">
+          <div>
+            <div class="wbgt-value" style="color:${color}">${Number(data.wbgt || 0).toFixed(1)}</div>
+            <div class="small-note">${data.isoReference || "ISO 7933:2004"}</div>
+          </div>
+          <div>
+            <div class="status-badge ${badgeClass(band)}">${band}</div>
+            <div class="small-note" style="margin-top:10px;">Status: ${data.wbgtStatus || "NORMAL"}</div>
+          </div>
+        </div>
+        <div class="meta-list">
+          <div class="metric"><div class="label">Temperature</div><div class="value">${Number(data.temperature || 0).toFixed(1)} C</div></div>
+          <div class="metric"><div class="label">Humidity</div><div class="value">${Number(data.humidity || 0).toFixed(0)}%</div></div>
+          <div class="metric"><div class="label">Wind</div><div class="value">${Number(data.windSpeed || 0).toFixed(1)} m/s</div></div>
+        </div>
+      `;
+    }
+
+    function renderNh3Zones(zones) {
+      const banner = document.getElementById("nh3AlertBanner");
+      const hasBreach = zones.some(zone => Number(zone.ppm || 0) > 25);
+      if (hasBreach) {
+        banner.style.display = "block";
+        banner.textContent = "NH3 ALERT: one or more zones exceed 25 ppm. Evacuate using the indicated leeward route.";
+      } else {
+        banner.style.display = "none";
+        banner.textContent = "";
+      }
+
+      document.getElementById("nh3Section").innerHTML = zones.map(zone => {
+        const ppm = Number(zone.ppm || 0);
+        const twa = Number(zone.twa8h || 0);
+        const fill = Math.min((twa / 25) * 100, 100);
+        const fillColor = ppm > 25 ? "var(--critical)" : ppm > 10 ? "var(--warning)" : "var(--normal)";
+        const evacClass = ppm > 10 ? "evacuation red" : "evacuation";
+        return `
+          <div class="zone-card">
+            <div class="zone-head">
+              <div class="zone-title">${zone.zone}</div>
+              <div class="status-badge ${badgeClass(ppm > 25 ? "BAD" : ppm > 10 ? "SUSPECT" : "GOOD")}">${ppm.toFixed(1)} ppm</div>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill" style="width:${fill}%;background:${fillColor};"></div>
+            </div>
+            <div class="zone-meta">
+              <span>TWA 8h: ${twa.toFixed(1)} ppm</span>
+              <span class="dispersion">${arrow(zone.nh3DispersionDirection)} ${zone.nh3DispersionDirection}</span>
+            </div>
+            <div class="zone-meta">
+              <span>Wind: ${Number(zone.windDeg || 0).toFixed(1)} deg</span>
+              <span class="${evacClass}">${zone.evacuationZone || "Muster Point B (leeward side)"}</span>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderFatigueScore(data) {
+      const score = Number(data.score || 0);
+      const width = Math.min(score, 100);
+      const color = data.status === "NORMAL" ? "var(--normal)"
+        : data.status === "CAUTION" ? "var(--warning)"
+        : data.status === "RESTRICTED" ? "var(--critical)"
+        : "#7f1d1d";
+
+      document.getElementById("fatigueSection").innerHTML = `
+        <div class="fatigue-score" style="color:${color}">${score}</div>
+        <div class="status-badge ${badgeClass(data.status)}">${data.status}</div>
+        <div class="gauge-track">
+          <div class="gauge-fill" style="width:${width}%;background:${color};"></div>
+        </div>
+        <div class="meta-list">
+          <div class="metric"><div class="label">Normal Threshold</div><div class="value">${data.threshold_normal}</div></div>
+          <div class="metric"><div class="label">Restricted Threshold</div><div class="value">${data.threshold_restricted}</div></div>
+          <div class="metric"><div class="label">Mandatory Rest</div><div class="value">${data.threshold_mandatory_rest}</div></div>
+        </div>
+        <div class="small-note">${data.note}</div>
+      `;
+    }
+
+    function renderSensorHealth(data) {
+      const rows = (data.sensors || []).map(sensor => {
+        const quality = sensor.quality || "GOOD";
+        const rowClass = quality === "BAD"
+          ? "bad-row"
+          : quality === "SUSPECT"
+          ? "suspect-row"
+          : quality === "CALIBRATION_DUE"
+          ? "due-row"
+          : "good-row";
+        return `
+          <tr class="${rowClass}">
+            <td>${sensor.sensorType}</td>
+            <td><span class="status-badge ${badgeClass(quality)}">${quality}</span></td>
+            <td>${sensor.message}</td>
+          </tr>
+        `;
+      }).join("");
+
+      document.getElementById("sensorHealthSection").innerHTML = `
+        <table>
+          <thead>
+            <tr>
+              <th>Sensor Type</th>
+              <th>Quality</th>
+              <th>Message</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+        <div class="small-note">
+          Overall: ${data.overallHealth} | BAD: ${data.badSensorCount} | SUSPECT: ${data.suspectSensorCount}
+        </div>
+      `;
+    }
+
+    async function loadPtwStatus() {
+      try {
+        const r = await fetch('/api/v1/ptw/active');
+        const permits = await r.json();
+        const el = document.getElementById('ptwSection');
+        if (!el) return;
+        if (!permits || permits.length === 0) {
+          el.innerHTML =
+            '<div style="color:#4ade80;font-size:13px;">' +
+            '✓ No active permits</div>';
+          return;
+        }
+        el.innerHTML = permits.map(p =>
+          `<div style="padding:8px;background:#1e293b;border-radius:8px;
+                       margin-bottom:6px;border-left:3px solid ${
+            p.status==='ACTIVE'?'#16a34a':
+            p.status==='SUSPENDED'?'#d97706':'#2563eb'};">
+            <span style="font-size:11px;font-weight:700;color:${
+              p.status==='ACTIVE'?'#4ade80':
+              p.status==='SUSPENDED'?'#fbbf24':'#93c5fd'};">
+              ${p.status}
+            </span>
+            <span style="font-size:13px;color:#e2e8f0;margin-left:8px;">
+              ${p.zone.replace(/_/g,' ')} — ${p.workType.replace(/_/g,' ')}
+            </span>
+            <span style="font-size:11px;color:#64748b;margin-left:8px;">
+              ${p.issuedTo}
+            </span>
+          </div>`
+        ).join('');
+      } catch { /* non-critical — safety page still loads */ }
+    }
+
+    async function refresh() {
+      const currentHour = new Date().getHours();
+      const [wbgtRes, nh3Res, fatigueRes, sensorHealthRes] = await Promise.all([
+        fetch("/api/v1/weather/current").then(r => r.json()),
+        fetch("/api/v1/safety/nh3-zones").then(r => r.json()),
+        fetch(`/api/v1/safety/fatigue-score?shiftHours=9&consecutiveDays=4&currentHour=${currentHour}&hoursSinceLastSleep=7`).then(r => r.json()),
+        fetch("/api/v1/sensor/health/COMP-01").then(r => r.json())
+      ]);
+
+      renderWbgtCard(wbgtRes);
+      renderNh3Zones(nh3Res);
+      renderFatigueScore(fatigueRes);
+      renderSensorHealth(sensorHealthRes);
+      loadPtwStatus();
+      document.getElementById("lastUpdated").textContent = `Last refreshed: ${new Date().toLocaleString("en-IN")}`;
+    }
+
+    refresh().catch(error => {
+      document.getElementById("lastUpdated").textContent = `Safety dashboard error: ${error.message}`;
+    });
+    setInterval(() => {
+      refresh().catch(error => {
+        document.getElementById("lastUpdated").textContent = `Safety dashboard error: ${error.message}`;
+      });
+    }, 30000);
+  </script>
+</body>
+</html>
